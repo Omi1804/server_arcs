@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum Action {
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+
+  ORGANIZATION_CREATED
+  ORGANIZATION_UPDATED
+  ORGANIZATION_DELETED
+
+  PROJECT_CREATED
+  PROJECT_UPDATED
+  PROJECT_DELETED
+}
+
+model User {
+  id                 String                @id @default(uuid())
+  name               String
+  email              String                @unique
+  password_hash      String
+  is_Active          Boolean               @default(true)
+  created_at         DateTime              @default(now())
+  updated_at         DateTime              @updatedAt
+  owned_oganizations Organization[]        @relation("OwnedOrganizations")
+  memberships        OrganizationMembers[] @relation("UserMemberships")
+  projects_created   Project[]             @relation("ProjectsCreator")
+  audit_logs         AuditLog[]
+}
+
+model Organization {
+  id                  String                @id @default(uuid())
+  name                String
+  slug                String                @unique
+  owner_id            String
+  created_at          DateTime              @default(now())
+  updated_at          DateTime              @updatedAt
+  owner               User                  @relation("OwnedOrganizations", fields: [owner_id], references: [id])
+  OrganizationMembers OrganizationMembers[]
+  Projects            Project[]
+  audit_logs          AuditLog[]
+}
+
+model OrganizationMembers {
+  id              String        @id @default(uuid())
+  user_id         String
+  role            Role
+  joining_date    DateTime      @default(now())
+  organization    Organization? @relation(fields: [organization_id], references: [id])
+  organization_id String?
+  user            User?         @relation("UserMemberships", fields: [user_id], references: [id])
+}
+
+model Project {
+  id              String        @id @default(uuid())
+  name            String
+  description     String
+  created_by_id   String
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  organization    Organization? @relation(fields: [organization_id], references: [id])
+  organization_id String?
+  created_by      User          @relation("ProjectsCreator", fields: [created_by_id], references: [id])
+  audit_logs      AuditLog[]
+}
+
+model AuditLog {
+  id              String        @id @default(uuid())
+  organization_id String
+  project_id      String
+  user_id         String
+  action          Action
+  entity_type     String
+  entity_id       String
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  organization    Organization? @relation(fields: [organization_id], references: [id])
+  user            User?         @relation(fields: [user_id], references: [id])
+  project         Project?      @relation(fields: [project_id], references: [id])
+}
